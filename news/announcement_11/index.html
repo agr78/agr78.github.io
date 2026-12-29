@@ -130,14 +130,18 @@
   shield.appendChild(ring);
   container.appendChild(shield);
 
-  // Every iOS browser is WebKit, and so is desktop Safari; LinkedIn already
-  // serves those a dark card. The top frame only gets a src the first time
-  // dark mode is active, so light-mode and WebKit visitors load one frame.
+  // LinkedIn darkens the card itself only in Safari (macOS and iOS). On the
+  // same iPhone, Firefox, Chrome and Brave get the light card, so step aside
+  // for Safari proper and run everywhere else. Brave on iOS reports a UA
+  // identical to Safari's, hence the navigator.brave check. The top frame
+  // only gets a src the first time dark mode is active, so light-mode and
+  // Safari visitors load one frame.
   const liUA = navigator.userAgent;
-  const liWebKit = /AppleWebKit/.test(liUA) && !/Chrome|Chromium|Edg\//.test(liUA);
+  const liSafari = /Safari\//.test(liUA) && /AppleWebKit/.test(liUA) &&
+    !/Chrome|Chromium|CriOS|FxiOS|EdgiOS|OPiOS|OPR\/|Edg\/|Brave/i.test(liUA) && !navigator.brave;
   function syncDark() {
     const dark = document.documentElement.getAttribute("data-theme") === "dark";
-    if (dark && !liWebKit) {
+    if (dark && !liSafari) {
       wrapper.classList.add("li-dark");
       if (!top.getAttribute("src")) { top.src = iframe.src; }
     } else {
