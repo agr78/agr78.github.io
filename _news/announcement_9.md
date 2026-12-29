@@ -102,9 +102,13 @@ html[data-theme="dark"] #news-card-wrapper-9.li-dark .li-ring {
   const liUA = navigator.userAgent;
   const liSafari = /Safari\//.test(liUA) && /AppleWebKit/.test(liUA) &&
     !/Chrome|Chromium|CriOS|FxiOS|EdgiOS|OPiOS|OPR\/|Edg\/|Brave/i.test(liUA) && !navigator.brave;
+  // iOS re-flows the embed at the phone's width instead of IFRAME_W, so the
+  // text wraps differently and fixed windows cannot line up. Skip it: Safari
+  // there is dark already, the others keep the plain light card.
+  const liIOS = /iPad|iPhone|iPod/.test(liUA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   function syncDark() {
     const dark = document.documentElement.getAttribute("data-theme") === "dark";
-    if (dark && !liSafari) {
+    if (dark && !liSafari && !liIOS) {
       wrapper.classList.add("li-dark");
       if (!top.getAttribute("src")) { top.src = iframe.src; }
     } else {
