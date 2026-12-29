@@ -16,6 +16,22 @@ html, body { overflow-x: hidden !important; max-width: 100vw !important; }
 }
 html[data-theme="dark"] #news-card-wrapper-10 {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+/* Dark mode outside WebKit (LinkedIn serves WebKit a dark card itself).
+   When .li-dark is set the base frame is inverted, and a second copy of
+   the frame is laid on top, clipped to the photo, media, emoji and
+   reaction badges so they keep their real colours. Only filter and
+   clip-path are used, no backdrop-filter. A blocked frame leaves both
+   copies empty, so the card degrades to a plain dark box. */
+#news-card-wrapper-10 .li-top { display: none; }
+html[data-theme="dark"] #news-card-wrapper-10.li-dark .li-base {
+  filter: invert(1) hue-rotate(180deg);
+}
+html[data-theme="dark"] #news-card-wrapper-10.li-dark .li-top {
+  display: block;
+}
+html[data-theme="dark"] #news-card-wrapper-10.li-dark .li-ring {
+  box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #000;
 }</style>
 <div id="news-card-wrapper-10" style="width: 100%; max-width: 548px; margin: 2rem auto; background: transparent; overflow: hidden; border-radius: 8px; box-sizing: border-box; clear: both;"></div>
 <script>
@@ -37,6 +53,63 @@ html[data-theme="dark"] #news-card-wrapper-10 {
   iframe.style.left = "0";
   iframe.style.transformOrigin = "top left";
   container.appendChild(iframe);
+  iframe.className = "li-base";
+
+  // Regions that keep their real colours, in iframe px at the IFRAME_W layout
+  // width. The frame always lays out at that width (it is scaled, never
+  // reflowed), so these do not move between screens. "in" shrinks a window
+  // to the glyph so the card behind it does not come back as a white box.
+  const KEEP = [
+    { l: 0, t: 288, w: 552, h: 367 },   // link-preview media
+    { l: 17, t: 13, w: 48, h: 48, round: true },   // author avatar
+    { l: 21, t: 117, w: 19, h: 19, round: true, in: 3 },   // emoji
+    { l: 21, t: 222, w: 19, h: 19, round: true, in: 3 },   // emoji
+    { l: 21, t: 243, w: 19, h: 19, round: true, in: 3 },   // emoji
+    { l: 21, t: 264, w: 19, h: 19, round: true, in: 3 },   // emoji
+    { l: 17, t: 730, w: 16, h: 16, round: true },   // reaction badge
+    { l: 33, t: 730, w: 16, h: 16, round: true },   // reaction badge
+    { l: 49, t: 730, w: 16, h: 16, round: true }   // reaction badge
+  ];
+  const clip = KEEP.map(function (k) {
+    const i = k.in || 0, l = k.l + i, t = k.t + i, w = k.w - 2 * i, h = k.h - 2 * i;
+    if (!k.round) { return "M" + l + " " + t + "h" + w + "v" + h + "h" + (-w) + "z"; }
+    const r = Math.min(w, h) / 2, cx = l + w / 2, cy = t + h / 2;
+    return "M" + (cx - r) + " " + cy + "a" + r + " " + r + " 0 1 0 " + (2 * r) + " 0a" + r + " " + r + " 0 1 0 " + (-2 * r) + " 0z";
+  }).join(" ");
+
+  // Second copy of the frame, shown only in dark mode, clipped to KEEP.
+  const top = document.createElement("iframe");
+  top.className = "li-top";
+  top.setAttribute("scrolling", "no");
+  top.style.cssText = "position:absolute;top:0;left:0;border:none;pointer-events:none;transform-origin:top left;width:" + iframe.style.width + ";height:" + iframe.style.height + ";clip-path:path('" + clip + "')";
+  container.appendChild(top);
+
+  // A 1px black frame over the media edge: the window and the image never
+  // land on exactly the same pixel, and black is the inverted card.
+  const shield = document.createElement("div");
+  shield.style.cssText = "position:absolute;top:0;left:0;pointer-events:none;transform-origin:top left";
+  const ring = document.createElement("div");
+  ring.className = "li-ring";
+  ring.style.cssText = "position:absolute;left:" + KEEP[0].l + "px;top:" + KEEP[0].t + "px;width:" + KEEP[0].w + "px;height:" + KEEP[0].h + "px";
+  shield.appendChild(ring);
+  container.appendChild(shield);
+
+  // Every iOS browser is WebKit, and so is desktop Safari; LinkedIn already
+  // serves those a dark card. The top frame only gets a src the first time
+  // dark mode is active, so light-mode and WebKit visitors load one frame.
+  const liUA = navigator.userAgent;
+  const liWebKit = /AppleWebKit/.test(liUA) && !/Chrome|Chromium|Edg\//.test(liUA);
+  function syncDark() {
+    const dark = document.documentElement.getAttribute("data-theme") === "dark";
+    if (dark && !liWebKit) {
+      wrapper.classList.add("li-dark");
+      if (!top.getAttribute("src")) { top.src = iframe.src; }
+    } else {
+      wrapper.classList.remove("li-dark");
+    }
+  }
+  syncDark();
+  new MutationObserver(syncDark).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   const IFRAME_W = 552;
   const IFRAME_H = 1000;
   const DESKTOP_CROP_H = 811;
@@ -54,6 +127,8 @@ html[data-theme="dark"] #news-card-wrapper-10 {
     const ww = wrapper.clientWidth;
     if (window.innerWidth > 600) {
       iframe.style.transform = "none";
+      top.style.transform = "none";
+      shield.style.transform = "none";
       container.style.width = (IFRAME_W - RIGHT_TRIM_PX) + "px";
       container.style.height = IFRAME_H + "px";
       container.style.left = "0px";
@@ -63,6 +138,8 @@ html[data-theme="dark"] #news-card-wrapper-10 {
       const scaledFullH = Math.round(IFRAME_H * scale);
       const scaledCropH = Math.round(IFRAME_H * MOBILE_CROP_RATIO * scale);
       iframe.style.transform = "scale(" + scale + ")";
+      top.style.transform = "scale(" + scale + ")";
+      shield.style.transform = "scale(" + scale + ")";
       container.style.width = ww + "px";
       container.style.height = scaledFullH + "px";
       container.style.left = "0";
