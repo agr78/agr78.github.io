@@ -157,6 +157,10 @@
     {% else %}
       {% capture entrytype %}{% endcapture %}
     {% endif %}
+    {% comment %} Liquid captures persist between entries; reset so an entry
+    without a month does not inherit the previous entry's. {% endcomment %}
+    {% assign entrymonth = "" %}
+    {% assign entryyear = "" %}
     {% if entry.month %}
       {% capture entrymonth %}{{ " " }}{{ entry.month | capitalize }}{% endcapture %}
     {% endif %}
@@ -194,6 +198,11 @@
       {% endif %}
       {% if entry.doi %}
         <a href="https://doi.org/{{ entry.doi }}" class="btn btn-sm z-depth-0" role="button">DOI</a>
+      {% endif %}
+      {% comment %} doi_url: same button, direct link, for entries whose publisher
+      issues no DOI (kept separate from doi, which also feeds the badges). {% endcomment %}
+      {% if entry.doi_url %}
+        <a href="{{ entry.doi_url }}" class="btn btn-sm z-depth-0" role="button">DOI</a>
       {% endif %}
       {% if entry.arxiv %}
         <a href="http://arxiv.org/abs/{{ entry.arxiv }}" class="btn btn-sm z-depth-0" role="button">arXiv</a>

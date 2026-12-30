@@ -15,6 +15,12 @@ nav_order: 3
 
 <div class="publications">
 
+<h2 class="bibliography-section">books &amp; chapters</h2>
+
+{% bibliography -f books %}
+
+<h2 class="bibliography-section">papers</h2>
+
 {% bibliography %}
 
 </div>
